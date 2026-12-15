@@ -13,7 +13,7 @@ class EnvironmentConfigError(RuntimeError):
 @dataclass
 class EnvironmentConfig:
     openrouter_api_key: str
-    db_path: Path
+    database_url: str
 
 
 @lru_cache(maxsize=1)
@@ -25,7 +25,7 @@ def get_env_config() -> EnvironmentConfig:
 
     env_values = {
         "OPENROUTER_API_KEY": os.getenv("OPENROUTER_API_KEY"),
-        "DB_PATH": os.getenv("DB_PATH"),
+        "DATABASE_URL": os.getenv("DATABASE_URL"),
     }
 
     missing_values = [name for name, value in env_values.items() if not value or not value.strip()]
@@ -35,7 +35,7 @@ def get_env_config() -> EnvironmentConfig:
 
     retrieved_config = EnvironmentConfig(
         openrouter_api_key=env_values["OPENROUTER_API_KEY"].strip(),
-        db_path=project_root / env_values["DB_PATH"].strip(),
+        database_url=env_values["DATABASE_URL"].strip(),
     )
 
     return retrieved_config

@@ -1,6 +1,6 @@
 import json
 
-from llm_workbench.db.connection import connect, fetch_all, fetch_one, run_sqlite_command
+from llm_workbench.db.connection import connect, fetch_all, fetch_one, run_command
 
 
 def get_default_judge_settings() -> tuple[str | None, list[str]]:
@@ -26,15 +26,15 @@ def modify_default_judge_settings(
     with connect() as connection:
         connection.execute(
             """
-            insert into app_settings (property, value) values ('default_judge_config', ?)
-                on conflict(property) do update set value = ?;
+            insert into app_settings (property, value) values ('default_judge_config', %s)
+                on conflict(property) do update set value = %s;
             """,
             (new_default_config, new_default_config),
         )
         connection.execute(
             """
-            insert into app_settings (property, value) values ('default_judge_models', ?)
-                on conflict(property) do update set value = ?
+            insert into app_settings (property, value) values ('default_judge_models', %s)
+                on conflict(property) do update set value = %s
             """,
             (new_default_models, new_default_models),
         )
@@ -53,11 +53,11 @@ def update_favorite_models(model_ids: list[str]) -> None:
     json_list = json.dumps(model_ids, ensure_ascii=False)
 
     # save the updated model list
-    run_sqlite_command(
+    run_command(
         """
         insert into app_settings (property, value)
-        values ('favorite_models', ?)
-        on conflict(property) do update set value = ?;
+        values ('favorite_models', %s)
+        on conflict(property) do update set value = %s;
         """,
         (json_list, json_list),
     )

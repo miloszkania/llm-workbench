@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any
 
-from llm_workbench.db.connection import fetch_all, fetch_one, run_sqlite_command
+from llm_workbench.db.connection import fetch_all, fetch_one, run_command
 
 
 def upsert_prompt(
@@ -14,10 +14,10 @@ def upsert_prompt(
     result = fetch_one(
         """
         insert into prompts (prompt, system_prompt, categories, created_at)
-            values (?, ?, ?, ?)
+            values (%s, %s, %s, %s)
             on conflict (prompt, system_prompt)
                 do update set categories = coalesce(excluded.categories, prompts.categories)
-            returning id
+            returning id;
         """,
         (prompt, system_prompt, categories, str(datetime.now())),
     )
@@ -32,7 +32,7 @@ def get_prompt_by_id(prompt_id: int) -> dict[str, Any] | None:
     return fetch_one(
         """
         select * from prompts
-            where id = ?
+            where id = %s
         """,
         (prompt_id,),
     )
@@ -40,37 +40,38 @@ def get_prompt_by_id(prompt_id: int) -> dict[str, Any] | None:
 
 def get_all_prompts() -> list[dict[str, Any]]:
     return fetch_all("""
-        select * from prompts;
+        select * from prompts
+            order by id;
     """)
 
 
 def set_prompt_categories(prompt_id: int, categories: str | None) -> None:
-    run_sqlite_command(
+    run_command(
         """
         update prompts
-            set categories = ?
-            where id = ?
+            set categories = %s
+            where id = %s
         """,
         (categories, prompt_id),
     )
 
 
 def set_prompt_title(prompt_id: int, title: str | None) -> None:
-    run_sqlite_command(
+    run_command(
         """
         update prompts
-            set title = ?
-            where id = ?
+            set title = %s
+            where id = %s
         """,
         (title, prompt_id),
     )
 
 
 def delete_prompt(prompt_id: int) -> None:
-    run_sqlite_command(
+    run_command(
         """
         delete from prompts
-            where id = ?
+            where id = %s
         """,
         (prompt_id,),
     )

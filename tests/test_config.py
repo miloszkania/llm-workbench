@@ -21,12 +21,12 @@ class EnvironmentConfigTests(unittest.TestCase):
     def test_relative_db_path_is_resolved_against_the_project_root(self) -> None:
         config = self.load_config("data/database.db")
 
-        self.assertEqual(config.db_path, PROJECT_ROOT / "data" / "database.db")
+        self.assertEqual(config.database_url, PROJECT_ROOT / "data" / "database.db")
         self.assertEqual(config.openrouter_api_key, "test-key")
 
     def test_absolute_db_path_is_used_as_is(self) -> None:
         # the Docker image relies on this to keep the database in its volume
-        self.assertEqual(self.load_config("/data/database.db").db_path, Path("/data/database.db"))
+        self.assertEqual(self.load_config("/data/database.db").database_url, Path("/data/database.db"))
 
     def test_blank_values_are_reported_as_missing(self) -> None:
         with self.assertRaisesRegex(EnvironmentConfigError, "DB_PATH"):
