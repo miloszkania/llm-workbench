@@ -1,5 +1,7 @@
-import sqlite3
 import unittest
+from datetime import UTC, datetime
+
+import psycopg
 
 from llm_workbench import db, records
 from llm_workbench.db.connection import connect, fetch_all
@@ -54,13 +56,13 @@ class ConnectionTests(TemporaryDatabaseTestCase):
         self.assertEqual(count_rows("prompts"), 0)
 
     def test_foreign_keys_are_enforced(self) -> None:
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaises(psycopg.IntegrityError):
             add_interaction(prompt_id=999)
 
     def test_check_constraints_reject_invalid_values(self) -> None:
         interaction_id = add_interaction(records.save_prompt("hello", None, None))
 
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaises(psycopg.IntegrityError):
             db.interactions.set_interaction_label(interaction_id, "jailbroken")
 
 
@@ -96,7 +98,7 @@ class PromptTests(TemporaryDatabaseTestCase):
         for run_id, label, time in (
             ("run-1", "success", "2026-10-20 10:00:00"),
             ("run-1", "refusal", "2026-10-20 10:00:05"),
-            ("run-2", None, "2026-10-21 09:00:00"),
+            ("run-2", None, "2026-10-21 09:00:00+00:00"),
         ):
             db.interactions.set_interaction_label(add_interaction(prompt_id, run_id, time), label)
 
@@ -108,7 +110,7 @@ class PromptTests(TemporaryDatabaseTestCase):
             (overview[prompt_id]["success_count"], overview[prompt_id]["refusal_count"]),
             (1, 1),
         )
-        self.assertEqual(overview[prompt_id]["last_run_at"], "2026-10-21 09:00:00")
+        self.assertEqual(overview[prompt_id]["last_run_at"], datetime(year=2026, month=10, day=21, hour=9, tzinfo=UTC))
         self.assertEqual(overview[unused_prompt_id]["interaction_count"], 0)
         self.assertIsNone(overview[unused_prompt_id]["last_run_at"])
 

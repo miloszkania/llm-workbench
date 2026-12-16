@@ -11,13 +11,13 @@ Run from the project root: python3 scripts/smoke_test.py [--live]
 import argparse
 import os
 import sys
-import tempfile
 import uuid
 from contextlib import ExitStack
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
+import psycopg
 from streamlit.testing.v1 import AppTest
 
 from llm_workbench import db, records
@@ -26,6 +26,7 @@ from llm_workbench.errors import OpenRouterRequestError
 from llm_workbench.llm import openrouter_api
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+TEST_DATABASE_URL = "postgresql://workbench:workbench@localhost:5432/workbench_test"
 
 
 def seed_demo_data() -> int:
@@ -97,12 +98,20 @@ def main() -> int:
     if live:
         return 1 if render_pages(prompt_id=1) else 0
 
-    with tempfile.TemporaryDirectory() as temp_dir, ExitStack() as patches:
+    # clear the test db
+    with psycopg.connect(TEST_DATABASE_URL) as connection:
+        connection.execute("drop schema public cascade")
+        connection.execute("create schema public")
+
+    with ExitStack() as patches:
         # environment variables take precedence over `.env`, so the local database and key stay untouched
         patches.enter_context(
             mock.patch.dict(
                 os.environ,
-                {"OPENROUTER_API_KEY": "smoke-test-key", "DB_PATH": str(Path(temp_dir) / "smoke_test.db")},
+                {
+                    "OPENROUTER_API_KEY": "smoke-test-key",
+                    "DATABASE_URL": TEST_DATABASE_URL,
+                },
             )
         )
         patches.enter_context(mock.patch.object(openrouter_api, "_safe_run", side_effect=unreachable_openrouter))

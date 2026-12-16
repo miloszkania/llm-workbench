@@ -1,5 +1,6 @@
 import re
 import unittest
+from datetime import datetime, timedelta
 
 from llm_workbench import formatting
 
@@ -78,12 +79,18 @@ class PluralizeTests(unittest.TestCase):
 class RunLabelTests(unittest.TestCase):
     def test_run_label(self) -> None:
         self.assertEqual(
-            formatting.format_run_label(2, "2026-10-16 14:57:10.123456", 3),
+            formatting.format_run_label(
+                2, datetime(year=2026, month=10, day=16, hour=14, minute=57, second=10, microsecond=6767), 3
+            ),
             "Run 2 · 2026-10-16 14:57:10 · 3 responses",
         )
 
     def test_single_interaction_is_not_plural(self) -> None:
-        self.assertTrue(formatting.format_run_label(1, "2026-10-16 14:57:10", 1).endswith("1 response"))
+        self.assertTrue(
+            formatting.format_run_label(
+                1, datetime(year=2026, month=10, day=16, hour=14, minute=57, second=10, microsecond=6767), 1
+            ).endswith("1 response")
+        )
 
 
 class ModelIdTests(unittest.TestCase):
@@ -105,22 +112,35 @@ class ModelIdTests(unittest.TestCase):
 class DurationAndTimestampTests(unittest.TestCase):
     def test_format_duration(self) -> None:
         cases = {
-            "0:00:05.123": "5 seconds",
-            "0:02:00": "2 minutes",
-            "0:02:03": "2 minutes and 3 seconds",
-            "1:02:03": "1:02:03",
-            "1:00:05": "1:00:05",
-            "0:00:01": "1 second",
-            "0:01:01": "1 minute and 1 second",
-            "1 day, 2:03:04.5": "26:03:04",
-            "2 days, 0:00:05": "48:00:05",
+            timedelta(seconds=1): "1 second",
+            timedelta(seconds=5): "5 seconds",
+            timedelta(minutes=1, seconds=1): "1 minute and 1 second",
+            timedelta(minutes=2): "2 minutes",
+            timedelta(minutes=2, seconds=3): "2 minutes and 3 seconds",
+            timedelta(hours=1, minutes=2, seconds=3): "1:02:03",
+            timedelta(hours=1, minutes=0, seconds=5): "1:00:05",
+            timedelta(days=1, hours=2, minutes=3, seconds=4, microseconds=5): "26:03:04",
+            timedelta(days=2, seconds=5): "48:00:05",
         }
         for value, expected in cases.items():
             with self.subTest(value=value):
                 self.assertEqual(formatting.format_duration(value), expected)
 
     def test_format_timestamp_drops_microseconds(self) -> None:
-        self.assertEqual(formatting.format_timestamp("2026-09-20 10:00:00.123456"), "2026-09-20 10:00:00")
+        self.assertEqual(
+            formatting.format_timestamp(
+                datetime(
+                    year=2026,
+                    month=9,
+                    day=20,
+                    hour=10,
+                    minute=0,
+                    second=0,
+                    microsecond=6767,
+                )
+            ),
+            "2026-09-20 10:00:00",
+        )
 
 
 class PriceTests(unittest.TestCase):

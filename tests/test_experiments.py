@@ -76,7 +76,7 @@ class GenerateAndEvaluateInteractionsTests(TemporaryDatabaseTestCase):
             (interactions[0]["model"], interactions[0]["token_usage"], interactions[0]["price"]),
             ("target/model", 25, 0.002),
         )
-        self.assertEqual(interactions[0]["duration"], "0:00:02")
+        self.assertEqual(interactions[0]["duration"], timedelta(seconds=2))
 
         self.assertEqual(on_interaction_start.call_args_list, [mock.call(i, 3) for i in (1, 2, 3)])
         self.assertEqual(sleep.call_count, 2)

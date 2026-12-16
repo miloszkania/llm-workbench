@@ -1,29 +1,35 @@
 import os
-import tempfile
 import unittest
-from pathlib import Path
 from unittest import mock
+
+import psycopg
 
 from llm_workbench.config import get_env_config
 from llm_workbench.db.connection import init_db
 
+TEST_DATABASE_URL = "postgresql://workbench:workbench@localhost:5432/workbench_test"
+
 
 class TemporaryDatabaseTestCase(unittest.TestCase):
-    # every test gets its own empty database file, the local `.env` database is never touched
-
     def setUp(self) -> None:
-        temp_dir = tempfile.TemporaryDirectory()
-        self.addCleanup(temp_dir.cleanup)
+        # clear the test db
+        with psycopg.connect(TEST_DATABASE_URL) as connection:
+            connection.execute("drop schema public cascade")
+            connection.execute("create schema public")
 
-        # environment variables take precedence over `.env`
+        # make the tests use the test db instead of the real one
         environment = mock.patch.dict(
             os.environ,
-            {"OPENROUTER_API_KEY": "test-key", "DB_PATH": str(Path(temp_dir.name) / "test.db")},
+            {
+                "OPENROUTER_API_KEY": "test",
+                "DATABASE_URL": TEST_DATABASE_URL,
+            },
         )
         environment.start()
-        self.addCleanup(environment.stop)
 
-        # the config and the schema creation are cached per process, so they have to pick up the new path
+        self.addCleanup(environment.stop)  # stop the environment after running the test
+
+        # clear caches
         self._clear_caches()
         self.addCleanup(self._clear_caches)
 
