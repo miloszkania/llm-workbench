@@ -1,23 +1,5 @@
-import json
 import re
-from datetime import datetime
-
-
-def parse_categories_from_json(
-    text: str | float | None,
-) -> list[str] | None:
-    if not isinstance(text, str) or not text or text == "[]":
-        return None
-
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return [text]
-
-
-def categories_to_json(categories: list[str] | None) -> str | None:
-    # no categories are stored as a database null
-    return json.dumps(categories, ensure_ascii=False) if categories else None
+from datetime import datetime, timedelta
 
 
 def normalize_prompt_text(text: str | None) -> str:
@@ -48,7 +30,7 @@ def pluralize(count: int, word: str, plural: str | None = None) -> str:
     return f"{count} {word if count == 1 else plural or word + 's'}"
 
 
-def format_run_label(number: int, started_at: str, response_count: int) -> str:
+def format_run_label(number: int, started_at: datetime, response_count: int) -> str:
     return f"Run {number} · {format_timestamp(started_at)} · {pluralize(response_count, 'response')}"
 
 
@@ -57,25 +39,16 @@ def remove_timestamp_from_model_id(model_id: str) -> str:
     return re.sub(r"-\d{8}(?=$|:)", "", model_id)
 
 
-def format_timestamp(value: str) -> str:
-    timestamp = datetime.fromisoformat(value)
-    return timestamp.strftime("%Y-%m-%d %H:%M:%S")
+def format_timestamp(value: datetime) -> str:
+    return value.strftime("%Y-%m-%d %H:%M:%S")
 
 
-def format_duration(value: str) -> str:
-    # durations of a day or more are stored with a day prefix, e.g. "1 day, 2:03:04" or "2 days, 0:00:05"
-    days = 0
-    if "day" in value:
-        day_part, value = value.split(", ", maxsplit=1)
-        days = int(day_part.split()[0])
+def format_duration(value: timedelta) -> str:
+    total_seconds = int(value.total_seconds())
 
-    point_position = value.find(".")
-
-    if point_position >= 0:  # if there is no dot in value, point_position = -1
-        value = value[: value.find(".")]
-
-    hours, minutes, seconds = map(int, value.split(":"))
-    hours += days * 24
+    hours = total_seconds // (60 * 60)
+    minutes = (total_seconds - hours * (60 * 60)) // 60
+    seconds = total_seconds - hours * (60 * 60) - minutes * 60
 
     # choose the suitable display option
     if hours > 0:

@@ -17,6 +17,7 @@ dependencies = [
     "openrouter==1.1.95",
     "pandas==3.0.5",
     "plotly==6.9.0",
+    "psycopg[binary]==3.3.10",
     "python-dotenv==1.2.2",
     "streamlit==1.61.1",
 ]

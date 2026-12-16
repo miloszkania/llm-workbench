@@ -207,7 +207,7 @@ def display_categories(prompt_object, key_prefix, save_button):
     categories = col_select_categories.multiselect(
         "Categories",
         options=records.get_all_categories(),
-        default=formatting.parse_categories_from_json(prompt_object["categories"]),
+        default=prompt_object["categories"],
         accept_new_options=True,
         key=f"{key_prefix}categories",
     )
@@ -215,7 +215,7 @@ def display_categories(prompt_object, key_prefix, save_button):
     if col_save_categories:
         col_save_categories.space()
         if col_save_categories.button("Save categories", type="primary"):
-            db.prompts.set_prompt_categories(prompt_object["id"], formatting.categories_to_json(categories))
+            db.prompts.set_prompt_categories(prompt_object["id"], categories)
             st.success("Categories updated!")
 
 

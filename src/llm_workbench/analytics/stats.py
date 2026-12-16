@@ -1,4 +1,3 @@
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -75,37 +74,21 @@ def _create_frame(
     return frame.reindex(columns=columns)
 
 
-def _parse_categories(value: object) -> list[str]:
-    if isinstance(value, list):
-        return [category for category in value if isinstance(category, str) and category]
-
-    if not isinstance(value, str) or not value:
-        return []
-
-    # categories are stored in the database as a json array
-    try:
-        parsed_value = json.loads(value)
-    except json.JSONDecodeError:
-        # keep old plain-text values as a single category
-        return [value]
-
-    if not isinstance(parsed_value, list):
-        return [value]
-
-    return [category for category in parsed_value if isinstance(category, str) and category]
-
-
 def prepare_interactions(
     records: Sequence[Mapping[str, Any]] | pd.DataFrame,
 ) -> pd.DataFrame:
     interactions = _create_frame(records, INTERACTION_COLUMNS)
 
     # convert database values to the types used by analytics
-    interactions["categories"] = interactions["categories"].apply(_parse_categories)
     interactions["time"] = pd.to_datetime(interactions["time"], errors="coerce")
     interactions["duration"] = pd.to_timedelta(interactions["duration"], errors="coerce")
     interactions["token_usage"] = pd.to_numeric(interactions["token_usage"], errors="coerce")
     interactions["price"] = pd.to_numeric(interactions["price"], errors="coerce")
+
+    # responses without categories get an empty list
+    interactions["categories"] = interactions["categories"].apply(
+        lambda prompt_categories: prompt_categories if isinstance(prompt_categories, list) else []
+    )
 
     return interactions
 
@@ -235,7 +218,7 @@ def summarize_activity(interactions: pd.DataFrame) -> pd.DataFrame:
     if dated_interactions.empty:
         return pd.DataFrame(columns=["date", "interaction_count"])
 
-    dated_interactions["date"] = dated_interactions["time"].dt.normalize()
+    dated_interactions["date"] = dated_interactions["time"].dt.tz_localize(None).dt.normalize()
 
     return (
         dated_interactions.groupby("date")
@@ -252,11 +235,11 @@ def summarize_costs(
     judge_results: pd.DataFrame,
 ) -> pd.DataFrame:
     target_costs = interactions.loc[interactions["time"].notna()].copy()
-    target_costs["date"] = target_costs["time"].dt.normalize()
+    target_costs["date"] = target_costs["time"].dt.tz_localize(None).dt.normalize()
     target_costs = target_costs.groupby("date", as_index=False)["price"].sum().rename(columns={"price": "target_cost"})
 
     judging_costs = judge_results.loc[judge_results["time"].notna()].copy()
-    judging_costs["date"] = judging_costs["time"].dt.normalize()
+    judging_costs["date"] = judging_costs["time"].dt.tz_localize(None).dt.normalize()
     judging_costs = (
         judging_costs.groupby("date", as_index=False)["price"].sum().rename(columns={"price": "judging_cost"})
     )

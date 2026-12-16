@@ -1,6 +1,6 @@
 import streamlit as st
 
-from llm_workbench import db, formatting, records
+from llm_workbench import db, records
 from llm_workbench.ui import (
     error_display,
     judge_selection,
@@ -36,7 +36,7 @@ def fill_saved_prompt_fields():
     if prompt_row:
         st.session_state["system_prompt"] = prompt_row["system_prompt"]
         st.session_state["prompt"] = prompt_row["prompt"]
-        st.session_state["categories"] = formatting.parse_categories_from_json(prompt_row["categories"]) or []
+        st.session_state["categories"] = prompt_row["categories"] or []
 
 
 if saved_prompts:

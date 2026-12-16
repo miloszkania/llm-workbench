@@ -27,14 +27,10 @@ RUN pip install --no-deps .
 COPY main.py ./
 COPY pages ./pages
 
-# run as an unprivileged user that owns the database directory
-RUN useradd --create-home app \
-    && mkdir /data \
-    && chown app:app /data
+# run as an unprivileged user
+# the API key and the database URL are passed at runtime, never stored in the image
+RUN useradd --create-home app
 USER app
-
-# an absolute path is used as is; the API key is passed at runtime, never stored in the image
-ENV DB_PATH=/data/database.db
 
 EXPOSE 8501
 

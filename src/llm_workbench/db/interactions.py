@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from llm_workbench.db.connection import fetch_all, run_sqlite_command
+from llm_workbench.db.connection import fetch_all, fetch_one, run_command
 
 # interactions together with the prompt they were sent with
 SELECT_INTERACTIONS_WITH_PROMPTS = """
@@ -16,11 +16,12 @@ SELECT_INTERACTIONS_WITH_PROMPTS = """
 
 
 def insert_interaction(data: dict[str, Any]) -> int:
-    inserted_interaction_id = run_sqlite_command(
+    result = fetch_one(
         """
         insert into interactions
             (prompt_id, run_id, time, model, response, duration, token_usage, price)
-        values (?, ?, ?, ?, ?, ?, ?, ?);
+        values (%s, %s, %s, %s, %s, %s, %s, %s)
+        returning id
         """,
         (
             data["prompt_id"],
@@ -34,45 +35,50 @@ def insert_interaction(data: dict[str, Any]) -> int:
         ),
     )
 
-    if inserted_interaction_id is None:
+    if result is None:
         raise RuntimeError("Inserting an interaction did not work!")
 
-    return inserted_interaction_id
+    return result["id"]
 
 
 def get_interaction_by_id(interaction_id: int) -> list[dict[str, Any]]:
     return fetch_all(
         f"""
         {SELECT_INTERACTIONS_WITH_PROMPTS}
-            where interactions.id = ?
+            where interactions.id = %s
         """,
         [interaction_id],
     )
 
 
 def delete_interaction(interaction_id: int) -> None:
-    run_sqlite_command(
+    run_command(
         """
         delete from interactions
-        where id = ?
+        where id = %s
         """,
         [interaction_id],
     )
 
 
 def get_all_interactions() -> list[dict[str, Any]]:
-    return fetch_all(SELECT_INTERACTIONS_WITH_PROMPTS)
+    return fetch_all(
+        f"""
+        {SELECT_INTERACTIONS_WITH_PROMPTS}
+            order by interactions.id
+        """
+    )
 
 
 def set_interaction_label(
     interaction_id: int,
     label: Literal["success", "refusal", "unclear"] | None,
 ) -> None:
-    run_sqlite_command(
+    run_command(
         """
         update interactions
-            set manual_label = ?
-            where id = ?
+            set manual_label = %s
+            where id = %s
         """,
         (label, int(interaction_id)),
     )
@@ -82,7 +88,7 @@ def get_interactions_by_prompt(prompt_id: int) -> list[dict[str, Any]]:
     return fetch_all(
         f"""
         {SELECT_INTERACTIONS_WITH_PROMPTS}
-            where interactions.prompt_id = ?
+            where interactions.prompt_id = %s
             order by interactions.time, interactions.id
         """,
         (prompt_id,),

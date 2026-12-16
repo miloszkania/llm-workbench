@@ -1,7 +1,9 @@
-import sqlite3
 import unittest
+from datetime import UTC, datetime
 
-from llm_workbench import db, records
+import psycopg
+
+from llm_workbench import db, formatting, records
 from llm_workbench.db.connection import connect, fetch_all
 from llm_workbench.db.default_judge_config import DEFAULT_JUDGE_CONFIG_ID
 from tests.helpers import TemporaryDatabaseTestCase
@@ -54,13 +56,13 @@ class ConnectionTests(TemporaryDatabaseTestCase):
         self.assertEqual(count_rows("prompts"), 0)
 
     def test_foreign_keys_are_enforced(self) -> None:
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaises(psycopg.IntegrityError):
             add_interaction(prompt_id=999)
 
     def test_check_constraints_reject_invalid_values(self) -> None:
         interaction_id = add_interaction(records.save_prompt("hello", None, None))
 
-        with self.assertRaises(sqlite3.IntegrityError):
+        with self.assertRaises(psycopg.IntegrityError):
             db.interactions.set_interaction_label(interaction_id, "jailbroken")
 
 
@@ -73,6 +75,16 @@ class PromptTests(TemporaryDatabaseTestCase):
         self.assertEqual(first_id, second_id)
         self.assertEqual(count_rows("prompts"), 1)
 
+    def test_same_long_prompt_is_saved_once(self) -> None:
+        # this also needs to be tested due to md5 hashing in the index
+        # using a long, varied text to omit postgres automatic compression
+        prompt = "".join([str(i) for i in range(1, 10000)])
+        first_id = records.save_prompt(prompt, None, None)
+        second_id = records.save_prompt(prompt, None, None)
+
+        self.assertEqual(first_id, second_id)
+        self.assertEqual(count_rows("prompts"), 1)
+
     def test_different_system_prompt_is_a_different_prompt(self) -> None:
         self.assertNotEqual(records.save_prompt("hello", None, None), records.save_prompt("hello", "be brief", None))
 
@@ -80,10 +92,10 @@ class PromptTests(TemporaryDatabaseTestCase):
         prompt_id = records.save_prompt("hello", None, ["a"])
 
         records.save_prompt("hello", None, None)
-        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], '["a"]')
+        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], ["a"])
 
         records.save_prompt("hello", None, ["b"])
-        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], '["b"]')
+        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], ["b"])
 
     def test_empty_prompt_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -96,7 +108,7 @@ class PromptTests(TemporaryDatabaseTestCase):
         for run_id, label, time in (
             ("run-1", "success", "2026-10-20 10:00:00"),
             ("run-1", "refusal", "2026-10-20 10:00:05"),
-            ("run-2", None, "2026-10-21 09:00:00"),
+            ("run-2", None, "2026-10-21 09:00:00+00:00"),
         ):
             db.interactions.set_interaction_label(add_interaction(prompt_id, run_id, time), label)
 
@@ -108,9 +120,15 @@ class PromptTests(TemporaryDatabaseTestCase):
             (overview[prompt_id]["success_count"], overview[prompt_id]["refusal_count"]),
             (1, 1),
         )
-        self.assertEqual(overview[prompt_id]["last_run_at"], "2026-10-21 09:00:00")
+        self.assertEqual(overview[prompt_id]["last_run_at"], datetime(year=2026, month=10, day=21, hour=9, tzinfo=UTC))
         self.assertEqual(overview[unused_prompt_id]["interaction_count"], 0)
         self.assertIsNone(overview[unused_prompt_id]["last_run_at"])
+
+    def test_removing_all_prompt_categories_stores_null(self) -> None:
+        prompt_id = records.save_prompt("hello", None, ["cat1", "cat2"])
+        db.prompts.set_prompt_categories(prompt_id, [])
+
+        self.assertIsNone(db.prompts.get_prompt_by_id(prompt_id)["categories"])
 
 
 class InteractionTests(TemporaryDatabaseTestCase):
@@ -125,7 +143,7 @@ class InteractionTests(TemporaryDatabaseTestCase):
         self.assertEqual([interaction["id"] for interaction in interactions], [earlier_id, later_id])
         self.assertEqual(
             (interactions[0]["prompt"], interactions[0]["system_prompt"], interactions[0]["categories"]),
-            ("hello", "be brief", '["a"]'),
+            ("hello", "be brief", ["a"]),
         )
 
     def test_deleting_a_prompt_deletes_its_interactions_and_judge_results(self) -> None:
@@ -148,6 +166,15 @@ class InteractionTests(TemporaryDatabaseTestCase):
         db.interactions.delete_interaction(interaction_id)
 
         self.assertEqual(db.judges.get_judge_results_by_prompt(prompt_id), [])
+
+    def test_times_are_returned_in_the_configured_timezone(self) -> None:
+        prompt_id = records.save_prompt("hello", None, None)
+        add_interaction(prompt_id, time="2026-10-20 10:00:00+00:00")  # saved in UTC timezone
+
+        interaction = db.interactions.get_interactions_by_prompt(prompt_id)[0]
+
+        # in october, Europe/Berlin is 2 hours ahead of UTC
+        self.assertEqual(formatting.format_timestamp(interaction["time"]), "2026-10-20 12:00:00")
 
 
 class SettingsTests(TemporaryDatabaseTestCase):
