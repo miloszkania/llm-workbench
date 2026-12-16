@@ -9,9 +9,11 @@ services:
     environment:
       # taken from the shell or the .env file next to this file
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
-    volumes:
-      # the SQLite database lives at DB_PATH=/data/database.db (set in the Dockerfile)
-      - app-data:/data
+      TIMEZONE: ${TIMEZONE:-UTC}
+      DATABASE_URL: postgresql://workbench:workbench@postgres:5432/workbench
+    depends_on:
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   postgres:
@@ -28,7 +30,7 @@ services:
       test: ["CMD-SHELL", "pg_isready -U workbench"]
       interval: 5s
       retries: 10
+    restart: unless-stopped
 
 volumes:
-  app-data:
   postgres-data:
