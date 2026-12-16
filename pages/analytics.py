@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from functools import partial
 from typing import Any
 
@@ -7,6 +7,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from llm_workbench.analytics import charts, stats
+from llm_workbench.config import get_env_config
 from llm_workbench.ui import page
 
 FILTER_KEYS = (
@@ -77,7 +78,7 @@ def display_chart(figure: go.Figure, export_name: str, export_title: str) -> Non
 
     with st.popover("Export chart", icon=":material/download:"):
         include_date = st.checkbox("Include the current date", key=f"analytics_export_{export_name}_include_date")
-        export_date = date.today() if include_date else None
+        export_date = datetime.now(get_env_config().timezone).date() if include_date else None
 
         export_image = partial(charts.export_chart_image, figure, export_title, export_date=export_date)
         export_options = [

@@ -8,6 +8,7 @@ from llm_workbench.config import get_env_config
 from llm_workbench.db.connection import init_db
 
 TEST_DATABASE_URL = "postgresql://workbench:workbench@localhost:5432/workbench_test"
+TIMEZONE = "Europe/Berlin"
 
 
 class TemporaryDatabaseTestCase(unittest.TestCase):
@@ -23,6 +24,7 @@ class TemporaryDatabaseTestCase(unittest.TestCase):
             {
                 "OPENROUTER_API_KEY": "test",
                 "DATABASE_URL": TEST_DATABASE_URL,
+                "TIMEZONE": TIMEZONE,
             },
         )
         environment.start()

@@ -6,6 +6,7 @@ import streamlit as st
 from openrouter import operations
 
 from llm_workbench import records
+from llm_workbench.config import get_env_config
 from llm_workbench.errors import OpenRouterRequestError
 from llm_workbench.llm import openrouter_api
 from llm_workbench.ui import error_display, prompt_controls
@@ -69,7 +70,7 @@ def api_key_details(canvas: Any = st.sidebar) -> None:
 
     # key expiration
     if metadata.expires_at:
-        local_expiration_date = metadata.expires_at.astimezone(datetime.now().astimezone().tzinfo)
+        local_expiration_date = metadata.expires_at.astimezone(get_env_config().timezone)
 
         # check if the key expires in less than 24 hours
         if metadata.expires_at - datetime.now(ZoneInfo("UTC")) < timedelta(days=1):

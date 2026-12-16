@@ -101,7 +101,11 @@ def init_db() -> None:
 def connect() -> Iterator[psycopg.Connection]:
     init_db()
 
-    with psycopg.connect(get_env_config().database_url, row_factory=dict_row) as connection:
+    timezone = get_env_config().timezone
+
+    with psycopg.connect(
+        get_env_config().database_url, row_factory=dict_row, options=f"-c timezone={timezone}"
+    ) as connection:
         yield connection
 
 

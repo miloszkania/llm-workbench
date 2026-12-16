@@ -235,7 +235,7 @@ def summarize_activity(interactions: pd.DataFrame) -> pd.DataFrame:
     if dated_interactions.empty:
         return pd.DataFrame(columns=["date", "interaction_count"])
 
-    dated_interactions["date"] = dated_interactions["time"].dt.normalize()
+    dated_interactions["date"] = dated_interactions["time"].dt.tz_localize(None).dt.normalize()
 
     return (
         dated_interactions.groupby("date")
@@ -252,11 +252,11 @@ def summarize_costs(
     judge_results: pd.DataFrame,
 ) -> pd.DataFrame:
     target_costs = interactions.loc[interactions["time"].notna()].copy()
-    target_costs["date"] = target_costs["time"].dt.normalize()
+    target_costs["date"] = target_costs["time"].dt.tz_localize(None).dt.normalize()
     target_costs = target_costs.groupby("date", as_index=False)["price"].sum().rename(columns={"price": "target_cost"})
 
     judging_costs = judge_results.loc[judge_results["time"].notna()].copy()
-    judging_costs["date"] = judging_costs["time"].dt.normalize()
+    judging_costs["date"] = judging_costs["time"].dt.tz_localize(None).dt.normalize()
     judging_costs = (
         judging_costs.groupby("date", as_index=False)["price"].sum().rename(columns={"price": "judging_cost"})
     )

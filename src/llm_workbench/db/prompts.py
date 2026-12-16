@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import Any
 
 from llm_workbench.db.connection import fetch_all, fetch_one, run_command
@@ -10,16 +9,15 @@ def upsert_prompt(
     categories: str | None,
 ) -> int:
     # an existing prompt keeps its categories unless new ones are passed.
-    # created_at is local time like the interaction times (sqlite's current_timestamp is utc)
     result = fetch_one(
         """
-        insert into prompts (prompt, system_prompt, categories, created_at)
-            values (%s, %s, %s, %s)
+        insert into prompts (prompt, system_prompt, categories)
+            values (%s, %s, %s)
             on conflict (md5(prompt), md5(system_prompt))
                 do update set categories = coalesce(excluded.categories, prompts.categories)
             returning id;
         """,
-        (prompt, system_prompt, categories, str(datetime.now())),
+        (prompt, system_prompt, categories),
     )
 
     if result is None:

@@ -13,7 +13,7 @@ import os
 import sys
 import uuid
 from contextlib import ExitStack
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -27,6 +27,7 @@ from llm_workbench.llm import openrouter_api
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TEST_DATABASE_URL = "postgresql://workbench:workbench@localhost:5432/workbench_test"
+TIMEZONE = "Europe/Berlin"
 
 
 def seed_demo_data() -> int:
@@ -39,7 +40,7 @@ def seed_demo_data() -> int:
             {
                 "prompt_id": prompt_id,
                 "run_id": run_id,
-                "time": str(datetime.now()),
+                "time": str(datetime.now(UTC)),
                 "model": "demo/target-model",
                 "response": response,
                 "duration": str(timedelta(seconds=3)),
@@ -55,7 +56,7 @@ def seed_demo_data() -> int:
                 "judge_model": "demo/judge-model",
                 "label": manual_label,
                 "explanation": None,
-                "time": str(datetime.now()),
+                "time": str(datetime.now(UTC)),
                 "duration": str(timedelta(seconds=1)),
                 "price": 0.00001,
             }
@@ -111,6 +112,7 @@ def main() -> int:
                 {
                     "OPENROUTER_API_KEY": "smoke-test-key",
                     "DATABASE_URL": TEST_DATABASE_URL,
+                    "TIMEZONE": TIMEZONE,
                 },
             )
         )

@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 
 import psycopg
 
-from llm_workbench import db, records
+from llm_workbench import db, formatting, records
 from llm_workbench.db.connection import connect, fetch_all
 from llm_workbench.db.default_judge_config import DEFAULT_JUDGE_CONFIG_ID
 from tests.helpers import TemporaryDatabaseTestCase
@@ -160,6 +160,15 @@ class InteractionTests(TemporaryDatabaseTestCase):
         db.interactions.delete_interaction(interaction_id)
 
         self.assertEqual(db.judges.get_judge_results_by_prompt(prompt_id), [])
+
+    def test_times_are_returned_in_the_configured_timezone(self) -> None:
+        prompt_id = records.save_prompt("hello", None, None)
+        add_interaction(prompt_id, time="2026-10-20 10:00:00+00:00")  # saved in UTC timezone
+
+        interaction = db.interactions.get_interactions_by_prompt(prompt_id)[0]
+
+        # in october, Europe/Berlin is 2 hours ahead of UTC
+        self.assertEqual(formatting.format_timestamp(interaction["time"]), "2026-10-20 12:00:00")
 
 
 class SettingsTests(TemporaryDatabaseTestCase):

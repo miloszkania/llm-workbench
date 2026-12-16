@@ -1,7 +1,7 @@
 import math
 import time
 from collections.abc import Callable
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any, Literal
 
@@ -115,7 +115,7 @@ def send_prompt(
         max_completion_tokens = None
 
     # measure running time
-    timestamp_start = datetime.now()
+    timestamp_start = datetime.now(UTC)
 
     response = _safe_run(
         get_client().chat.send,
@@ -125,7 +125,7 @@ def send_prompt(
         max_completion_tokens=max_completion_tokens,
     )
 
-    timestamp_end = datetime.now()
+    timestamp_end = datetime.now(UTC)
 
     return response, timestamp_start, timestamp_end - timestamp_start
 
