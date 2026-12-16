@@ -31,7 +31,7 @@ SCHEMA = """
         created_at      timestamptz not null default current_timestamp
     );
 
-    create unique index if not exists prompts_texts on prompts (prompt, system_prompt);
+    create unique index if not exists prompts_texts on prompts (md5(prompt), md5(system_prompt));
 
     create table if not exists interactions (
         id              bigint generated always as identity primary key,

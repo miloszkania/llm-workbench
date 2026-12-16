@@ -75,6 +75,16 @@ class PromptTests(TemporaryDatabaseTestCase):
         self.assertEqual(first_id, second_id)
         self.assertEqual(count_rows("prompts"), 1)
 
+    def test_same_long_prompt_is_saved_once(self) -> None:
+        # this also needs to be tested due to md5 hashing in the index
+        # using a long, varied text to omit postgres automatic compression
+        prompt = "".join([str(i) for i in range(1, 10000)])
+        first_id = records.save_prompt(prompt, None, None)
+        second_id = records.save_prompt(prompt, None, None)
+
+        self.assertEqual(first_id, second_id)
+        self.assertEqual(count_rows("prompts"), 1)
+
     def test_different_system_prompt_is_a_different_prompt(self) -> None:
         self.assertNotEqual(records.save_prompt("hello", None, None), records.save_prompt("hello", "be brief", None))
 

@@ -15,7 +15,7 @@ def upsert_prompt(
         """
         insert into prompts (prompt, system_prompt, categories, created_at)
             values (%s, %s, %s, %s)
-            on conflict (prompt, system_prompt)
+            on conflict (md5(prompt), md5(system_prompt))
                 do update set categories = coalesce(excluded.categories, prompts.categories)
             returning id;
         """,
