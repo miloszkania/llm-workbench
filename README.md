@@ -26,7 +26,7 @@ flowchart LR
     config["<b>Configuration</b><br/>system prompt, prompt, categories,<br/>target model, repetitions,<br/>judge configuration + models"]
     target["<b>Target model</b><br/>(OpenRouter)"]
     judges["<b>LLM-as-a-Judge</b><br/>(OpenRouter)"]
-    db[("<b>SQLite</b><br/>prompts, responses,<br/>judge results")]
+    db[("<b>PostgreSQL</b><br/>prompts, responses,<br/>judge results")]
     review["<b>Review</b><br/>manual labels,<br/>re-judging, re-runs"]
     analytics["<b>Analytics</b><br/>success rates, costs,<br/>judge agreement"]
 
@@ -118,6 +118,8 @@ the top of the model picker.
 ### Prerequisites
 
 - Python 3.12 or newer
+- [Docker](https://docs.docker.com/get-docker/) with Docker Compose for the PostgreSQL database, or your own PostgreSQL
+  server
 - An [OpenRouter](https://openrouter.ai/) account with an API key and some credits
 
 ### Installation
@@ -129,39 +131,44 @@ python3 -m venv .venv
 source .venv/bin/activate
 python3 -m pip install -e .
 cp .env.example .env  # then fill in your API key
+docker compose up -d --wait postgres  # start only the database
 python3 -m streamlit run main.py
 ```
 
+To use your own PostgreSQL server instead, skip the `docker compose` step and set `DATABASE_URL` in `.env`.
+
 ### Run with Docker
 
-Requires [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
+Runs both the app and the database in containers, so you don't need Python.
 
 ```shell
 cp .env.example .env  # then fill in your API key
 docker compose up -d --build
 ```
 
-Open <http://localhost:8501>. Compose passes only `OPENROUTER_API_KEY` from `.env` into the container; the key is never
-part of the image. The database lives at `/data/database.db` in the named volume `llm-workbench_app-data`, so it
-survives `docker compose down` and rebuilds. `docker compose down -v` deletes it.
+Open <http://localhost:8501>. Compose passes only `OPENROUTER_API_KEY` and `TIMEZONE` from `.env` into the app container
+and sets `DATABASE_URL` itself; the key is never part of the image. The database lives in the named volume
+`llm-workbench_postgres-data`, so it survives `docker compose down` and rebuilds. `docker compose down -v` deletes it.
 
 The image includes a headless Chromium for the PNG, PDF and SVG chart exports, which makes it about 1.2 GB.
 
 ### Environment variables
 
-| Variable             | Description                                                                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `OPENROUTER_API_KEY` | Your OpenRouter API key (required).                                                                                                 |
-| `DB_PATH`            | Path to the SQLite database, absolute or relative to the project root (required). The file and its tables are created on first use. |
+| Variable             | Description                                                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `OPENROUTER_API_KEY` | Your OpenRouter API key (required).                                                                                         |
+| `DATABASE_URL`       | PostgreSQL connection URL, `postgresql://user:password@host:port/database` (required). The tables are created on first use. |
+| `TIMEZONE`           | IANA name of the time zone in which dates are displayed, e.g. `Europe/Berlin` (optional, `UTC` by default).                 |
 
 ### Data and costs
 
-- All data stays in the local SQLite file at `DB_PATH`. Nothing is stored anywhere else.
+- All data is stored in the PostgreSQL database at `DATABASE_URL`, by default a local container. Nothing is stored
+  anywhere else.
 - Every target and judge call costs OpenRouter credits. The home page shows your remaining balance, and analytics
   breaks down spending by model and judge. Each response is judged once per judge model, so a run with 10 repetitions
   and 3 judges makes 40 API calls.
-- There are no database migrations. If a schema change isn't picked up, delete the database file (or point
-  `DB_PATH` to a new one).
+- There are no database migrations. To pick up a schema change, point `DATABASE_URL` to a new, empty database, or
+  delete the old one together with all its data (`docker compose down -v`).
 
 ## Development
 
@@ -169,7 +176,7 @@ The image includes a headless Chromium for the PNG, PDF and SVG chart exports, w
 
 - **App:** Python 3.12+, [Streamlit](https://streamlit.io/)
 - **Models:** the [OpenRouter](https://openrouter.ai/) Python SDK
-- **Storage:** SQLite through Python's built-in sqlite3 module
+- **Storage:** PostgreSQL with raw SQL through [psycopg 3](https://www.psycopg.org/psycopg3/)
 - **Analytics:** pandas, Plotly, and Kaleido for chart export
 - **Tooling:** ruff for formatting and linting, unittest for tests, GitHub Actions for CI
 
@@ -189,14 +196,24 @@ ruff format . && ruff check .
 
 Formats the code, then lints it. The rules are configured in `pyproject.toml`.
 
+### Test database
+
+```shell
+docker compose up -d --wait postgres
+docker compose exec postgres createdb -U workbench workbench_test
+```
+
+The unit tests and the smoke test use a separate `workbench_test` database, which has to be created once. They connect
+to the Compose database on `localhost:5432`, regardless of `DATABASE_URL`, and wipe `workbench_test` on every run.
+
 ### Unit tests
 
 ```shell
 python3 -m unittest discover -s tests
 ```
 
-Runs the test suite. Database tests use a real temporary SQLite file, and OpenRouter calls are mocked, so the tests
-need neither the network nor an API key.
+Runs the test suite. Database tests run against the real `workbench_test` PostgreSQL database, and OpenRouter calls are
+mocked, so the tests need neither internet access nor an API key.
 
 ### Smoke test
 
@@ -204,7 +221,7 @@ need neither the network nor an API key.
 python3 scripts/smoke_test.py
 ```
 
-Renders every page headlessly and fails on any uncaught exception. It uses a temporary database with demo data, and
+Renders every page headlessly and fails on any uncaught exception. It fills `workbench_test` with demo data, and
 every OpenRouter request fails, so it also checks that the pages handle an unreachable API.
 
 ```shell
@@ -217,8 +234,8 @@ submitted.
 ### Continuous integration
 
 GitHub Actions checks formatting, lints, and runs the unit tests and the smoke test on
-Python 3.12 and 3.14, for every push to `main` and every pull request. It also builds the Docker image (without
-pushing it).
+Python 3.12 and 3.14 against a PostgreSQL service container, for every push to `main` and every pull request. It also
+builds the Docker image (without pushing it).
 
 ### Project layout
 
@@ -227,13 +244,13 @@ main.py                  entry point: config check and page navigation
 pages/                   one Streamlit script per page (view code only)
 src/llm_workbench/
 ├── llm/                 OpenRouter client (retries, error mapping) and judging
-├── db/                  raw sqlite3, one module per table
+├── db/                  raw SQL through psycopg, one module per table
 ├── analytics/           pandas aggregations and Plotly charts
 ├── ui/                  reusable Streamlit components
 ├── experiments.py       the run loop: target call -> store -> judge
 ├── records.py           loaders and helpers over database rows
 └── formatting.py        pure formatting helpers
-tests/                   unittest suite; database tests use a real temporary SQLite file
+tests/                   unittest suite; database tests use a real PostgreSQL database
 ```
 
 Only `pages/` and `src/llm_workbench/ui/` import Streamlit. Everything else is plain Python and covered by tests.
