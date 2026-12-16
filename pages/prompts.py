@@ -19,7 +19,7 @@ def save_changes(changes: dict[str, Any], original_data: pd.DataFrame) -> None:
             db.prompts.set_prompt_title(prompt_id, (edited_columns["title"] or "").strip() or None)
 
         if "categories" in edited_columns:
-            db.prompts.set_prompt_categories(prompt_id, formatting.categories_to_json(edited_columns["categories"]))
+            db.prompts.set_prompt_categories(prompt_id, edited_columns["categories"])
 
 
 st.title("Prompts")

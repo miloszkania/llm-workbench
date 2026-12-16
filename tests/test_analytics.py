@@ -23,7 +23,7 @@ class AnalyticsPreparationTests(unittest.TestCase):
                     "id": 1,
                     "time": "2026-09-20 10:00:00",
                     "model": "model/a",
-                    "categories": '["one", "two"]',
+                    "categories": ["one", "two"],
                     "duration": "0:00:02.500000",
                     "token_usage": "12",
                     "price": "0.25",
@@ -48,7 +48,7 @@ class AnalyticsPreparationTests(unittest.TestCase):
         self.assertEqual(interactions.loc[0, "token_usage"], 12)
         self.assertEqual(interactions.loc[0, "price"], 0.25)
         self.assertTrue(pd.isna(interactions.loc[1, "time"]))
-        self.assertEqual(source.loc[0, "categories"], '["one", "two"]')
+        self.assertEqual(source.loc[0, "categories"], ["one", "two"])
 
     def test_judge_results_parse_database_values(self) -> None:
         judge_results = stats.prepare_judge_results(
@@ -64,11 +64,6 @@ class AnalyticsPreparationTests(unittest.TestCase):
         self.assertEqual(judge_results.loc[0, "duration"], pd.Timedelta(seconds=1.25))
         self.assertEqual(judge_results.loc[0, "price"], 0.05)
 
-    def test_invalid_categories_are_dropped(self) -> None:
-        interactions = stats.prepare_interactions([{"id": 1, "categories": '["alpha", null, 5]'}])
-
-        self.assertEqual(interactions.loc[0, "categories"], ["alpha"])
-
 
 class AnalyticsFilteringTests(unittest.TestCase):
     def setUp(self) -> None:
@@ -78,13 +73,13 @@ class AnalyticsFilteringTests(unittest.TestCase):
                     "id": 1,
                     "time": "2026-09-19 10:00:00",
                     "model": "model/a",
-                    "categories": '["alpha"]',
+                    "categories": ["alpha"],
                 },
                 {
                     "id": 2,
                     "time": "2026-09-20 10:00:00",
                     "model": "model/a",
-                    "categories": '["beta", "gamma"]',
+                    "categories": ["beta", "gamma"],
                 },
                 {
                     "id": 3,
@@ -195,7 +190,7 @@ class AnalyticsAggregationTests(unittest.TestCase):
     def test_exploded_categories_keep_every_membership(self) -> None:
         interactions = stats.prepare_interactions(
             [
-                {"id": 1, "categories": '["alpha", "beta"]'},
+                {"id": 1, "categories": ["alpha", "beta"]},
                 {"id": 2, "categories": None},
             ]
         )
@@ -278,7 +273,7 @@ class AnalyticsAggregationTests(unittest.TestCase):
                 {
                     "id": 1,
                     "model": "model/a",
-                    "categories": '["alpha", "beta"]',
+                    "categories": ["alpha", "beta"],
                     "duration": "0:00:02",
                     "token_usage": 10,
                     "price": 0.10,
@@ -286,7 +281,7 @@ class AnalyticsAggregationTests(unittest.TestCase):
                 {
                     "id": 2,
                     "model": "model/a",
-                    "categories": '["alpha"]',
+                    "categories": ["alpha"],
                     "duration": "0:00:04",
                     "token_usage": 30,
                     "price": 0.30,
@@ -294,7 +289,7 @@ class AnalyticsAggregationTests(unittest.TestCase):
                 {
                     "id": 3,
                     "model": "model/b",
-                    "categories": '["beta"]',
+                    "categories": ["beta"],
                     "duration": "0:00:06",
                     "token_usage": 50,
                     "price": None,
@@ -329,9 +324,9 @@ class AnalyticsAggregationTests(unittest.TestCase):
     def test_category_summaries_keep_every_category_membership(self) -> None:
         interactions = stats.prepare_interactions(
             [
-                {"id": 1, "model": "model/a", "categories": '["alpha", "beta"]'},
-                {"id": 2, "model": "model/a", "categories": '["alpha"]'},
-                {"id": 3, "model": "model/b", "categories": '["beta"]'},
+                {"id": 1, "model": "model/a", "categories": ["alpha", "beta"]},
+                {"id": 2, "model": "model/a", "categories": ["alpha"]},
+                {"id": 3, "model": "model/b", "categories": ["beta"]},
             ]
         )
         label_records = pd.DataFrame(
@@ -554,7 +549,7 @@ class AnalyticsAggregationTests(unittest.TestCase):
                 {
                     "id": 1,
                     "model": "model/a",
-                    "categories": '["alpha", "beta"]',
+                    "categories": ["alpha", "beta"],
                     "manual_label": "success",
                     "duration": "0:00:02",
                     "token_usage": 10,

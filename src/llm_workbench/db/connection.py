@@ -26,8 +26,7 @@ SCHEMA = """
         prompt          text not null
                         check (length(prompt) > 0),
         system_prompt   text not null default '',
-        categories      text
-                        check (categories is null or jsonb_typeof(categories::jsonb) = 'array'),
+        categories      text[],
         created_at      timestamptz not null default current_timestamp
     );
 

@@ -1,4 +1,3 @@
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
@@ -75,37 +74,21 @@ def _create_frame(
     return frame.reindex(columns=columns)
 
 
-def _parse_categories(value: object) -> list[str]:
-    if isinstance(value, list):
-        return [category for category in value if isinstance(category, str) and category]
-
-    if not isinstance(value, str) or not value:
-        return []
-
-    # categories are stored in the database as a json array
-    try:
-        parsed_value = json.loads(value)
-    except json.JSONDecodeError:
-        # keep old plain-text values as a single category
-        return [value]
-
-    if not isinstance(parsed_value, list):
-        return [value]
-
-    return [category for category in parsed_value if isinstance(category, str) and category]
-
-
 def prepare_interactions(
     records: Sequence[Mapping[str, Any]] | pd.DataFrame,
 ) -> pd.DataFrame:
     interactions = _create_frame(records, INTERACTION_COLUMNS)
 
     # convert database values to the types used by analytics
-    interactions["categories"] = interactions["categories"].apply(_parse_categories)
     interactions["time"] = pd.to_datetime(interactions["time"], errors="coerce")
     interactions["duration"] = pd.to_timedelta(interactions["duration"], errors="coerce")
     interactions["token_usage"] = pd.to_numeric(interactions["token_usage"], errors="coerce")
     interactions["price"] = pd.to_numeric(interactions["price"], errors="coerce")
+
+    # responses without categories get an empty list
+    interactions["categories"] = interactions["categories"].apply(
+        lambda prompt_categories: prompt_categories if isinstance(prompt_categories, list) else []
+    )
 
     return interactions
 

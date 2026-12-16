@@ -92,10 +92,10 @@ class PromptTests(TemporaryDatabaseTestCase):
         prompt_id = records.save_prompt("hello", None, ["a"])
 
         records.save_prompt("hello", None, None)
-        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], '["a"]')
+        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], ["a"])
 
         records.save_prompt("hello", None, ["b"])
-        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], '["b"]')
+        self.assertEqual(db.prompts.get_prompt_by_id(prompt_id)["categories"], ["b"])
 
     def test_empty_prompt_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
@@ -124,6 +124,12 @@ class PromptTests(TemporaryDatabaseTestCase):
         self.assertEqual(overview[unused_prompt_id]["interaction_count"], 0)
         self.assertIsNone(overview[unused_prompt_id]["last_run_at"])
 
+    def test_removing_all_prompt_categories_stores_null(self) -> None:
+        prompt_id = records.save_prompt("hello", None, ["cat1", "cat2"])
+        db.prompts.set_prompt_categories(prompt_id, [])
+
+        self.assertIsNone(db.prompts.get_prompt_by_id(prompt_id)["categories"])
+
 
 class InteractionTests(TemporaryDatabaseTestCase):
     def test_interactions_carry_their_prompt_in_time_order(self) -> None:
@@ -137,7 +143,7 @@ class InteractionTests(TemporaryDatabaseTestCase):
         self.assertEqual([interaction["id"] for interaction in interactions], [earlier_id, later_id])
         self.assertEqual(
             (interactions[0]["prompt"], interactions[0]["system_prompt"], interactions[0]["categories"]),
-            ("hello", "be brief", '["a"]'),
+            ("hello", "be brief", ["a"]),
         )
 
     def test_deleting_a_prompt_deletes_its_interactions_and_judge_results(self) -> None:

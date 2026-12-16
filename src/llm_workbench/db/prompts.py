@@ -6,7 +6,7 @@ from llm_workbench.db.connection import fetch_all, fetch_one, run_command
 def upsert_prompt(
     prompt: str,
     system_prompt: str,
-    categories: str | None,
+    categories: list[str] | None,
 ) -> int:
     # an existing prompt keeps its categories unless new ones are passed.
     result = fetch_one(
@@ -17,7 +17,7 @@ def upsert_prompt(
                 do update set categories = coalesce(excluded.categories, prompts.categories)
             returning id;
         """,
-        (prompt, system_prompt, categories),
+        (prompt, system_prompt, categories or None),
     )
 
     if result is None:
@@ -43,14 +43,14 @@ def get_all_prompts() -> list[dict[str, Any]]:
     """)
 
 
-def set_prompt_categories(prompt_id: int, categories: str | None) -> None:
+def set_prompt_categories(prompt_id: int, categories: list[str] | None) -> None:
     run_command(
         """
         update prompts
             set categories = %s
             where id = %s
         """,
-        (categories, prompt_id),
+        (categories or None, prompt_id),
     )
 
 

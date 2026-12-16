@@ -26,9 +26,6 @@ def get_all_interactions() -> pd.DataFrame:
     if df.empty:
         return df
 
-    # parse categories from json array format
-    df["categories"] = df["categories"].apply(formatting.parse_categories_from_json)
-
     # convert timestamps and duration to `datetime` type
     df["time"] = pd.to_datetime(df["time"])
     df["duration"] = pd.to_timedelta(df["duration"])
@@ -42,7 +39,6 @@ def _prepare_prompt_table(rows: list[dict[str, Any]]) -> pd.DataFrame:
     if df.empty:
         return df
 
-    df["categories"] = df["categories"].apply(formatting.parse_categories_from_json)
     df["created_at"] = pd.to_datetime(df["created_at"])
 
     if "last_run_at" in df:
@@ -199,5 +195,5 @@ def save_prompt(
     return db.prompts.upsert_prompt(
         prompt,
         formatting.normalize_prompt_text(system_prompt),
-        formatting.categories_to_json(categories),
+        categories,
     )

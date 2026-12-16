@@ -5,27 +5,6 @@ from datetime import datetime, timedelta
 from llm_workbench import formatting
 
 
-class CategoryParsingTests(unittest.TestCase):
-    def test_json_array_is_parsed_to_list(self) -> None:
-        self.assertEqual(formatting.parse_categories_from_json('["a", "b"]'), ["a", "b"])
-
-    def test_empty_values_return_none(self) -> None:
-        for value in (None, "", "[]", float("nan")):
-            with self.subTest(value=value):
-                self.assertIsNone(formatting.parse_categories_from_json(value))
-
-    def test_invalid_json_is_wrapped_in_list(self) -> None:
-        self.assertEqual(formatting.parse_categories_from_json("abc"), ["abc"])
-
-    def test_categories_are_serialized_to_json(self) -> None:
-        self.assertEqual(formatting.categories_to_json(["a", "ż"]), '["a", "ż"]')
-
-    def test_no_categories_serialize_to_none(self) -> None:
-        for value in (None, []):
-            with self.subTest(value=value):
-                self.assertIsNone(formatting.categories_to_json(value))
-
-
 class PromptNormalizationTests(unittest.TestCase):
     def test_surrounding_whitespace_is_removed(self) -> None:
         self.assertEqual(formatting.normalize_prompt_text("  hello\n world \n"), "hello\n world")

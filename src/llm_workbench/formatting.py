@@ -1,23 +1,5 @@
-import json
 import re
 from datetime import datetime, timedelta
-
-
-def parse_categories_from_json(
-    text: str | float | None,
-) -> list[str] | None:
-    if not isinstance(text, str) or not text or text == "[]":
-        return None
-
-    try:
-        return json.loads(text)
-    except json.JSONDecodeError:
-        return [text]
-
-
-def categories_to_json(categories: list[str] | None) -> str | None:
-    # no categories are stored as a database null
-    return json.dumps(categories, ensure_ascii=False) if categories else None
 
 
 def normalize_prompt_text(text: str | None) -> str:
